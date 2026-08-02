@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>STELLAR CIRCUIT</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Mono:wght@400;700&display=swap');
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; background:#03020a; font-family:'Space Mono', monospace; }
+#game-canvas { display:block; width:100%; height:100%; }
+
+.hud { pointer-events:none; color:#dfe6ff; z-index:10; }
+.top-left, .top-right { position:fixed; padding:14px 18px; background:rgba(8,7,20,0.38); border:1px solid rgba(140,160,255,0.18); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+.top-left { top:20px; left:24px; }
+.top-right { top:20px; right:24px; text-align:right; }
+
+.label { font-size:11px; letter-spacing:2px; color:#7d86c9; text-transform:uppercase; }
+.value { font-family:'Orbitron', sans-serif; font-size:30px; font-weight:700; color:#4be8ff; text-shadow:0 0 12px rgba(75,232,255,0.6); line-height:1.15; }
+.value small { font-size:14px; color:#9fb3ff; }
+
+.bar-wrap { width:180px; height:6px; background:rgba(120,130,200,0.18); border:1px solid rgba(120,140,220,0.35); margin-top:6px; }
+.bar-fill { height:100%; background:linear-gradient(90deg,#ff2fb0,#4be8ff); width:100%; transition:width .1s linear; }
+
+.lap-value { font-family:'Orbitron', sans-serif; font-size:26px; font-weight:700; color:#ff6fce; text-shadow:0 0 12px rgba(255,111,206,0.55); }
+.timer { font-family:'Orbitron', sans-serif; font-size:20px; color:#e8e6ff; margin-top:4px; letter-spacing:1px; }
+.gate-msg { position:fixed; top:38%; left:50%; transform:translate(-50%,-50%); font-family:'Orbitron',sans-serif; font-size:46px; font-weight:900; color:#4be8ff; text-shadow:0 0 24px rgba(75,232,255,0.85); opacity:0; letter-spacing:6px; z-index:12; pointer-events:none; }
+
+.score-value { font-family:'Orbitron', sans-serif; font-size:22px; font-weight:700; color:#ffe14b; text-shadow:0 0 12px rgba(255,225,75,0.55); margin-top:14px; }
+
+.reset-btn { position:fixed; top:20px; left:50%; transform:translateX(-50%); z-index:15; pointer-events:auto; font-family:'Orbitron',sans-serif; font-size:11px; letter-spacing:3px; color:#c3cbff; background:rgba(20,18,40,0.55); border:1px solid rgba(140,160,255,0.4); padding:8px 18px; cursor:pointer; }
+.reset-btn:hover { color:#4be8ff; border-color:#4be8ff; }
+
+.correction-msg { position:fixed; bottom:34px; left:50%; transform:translateX(-50%); font-family:'Orbitron',sans-serif; font-size:13px; letter-spacing:3px; color:#ffb84b; text-shadow:0 0 12px rgba(255,184,75,0.6); opacity:0; z-index:12; pointer-events:none; transition:opacity .25s ease; }
+
+.diff-row { margin-top:36px; display:flex; gap:16px; }
+.diff-btn { font-family:'Orbitron',sans-serif; font-size:13px; letter-spacing:3px; color:#9aa3d9; background:rgba(20,18,40,0.4); border:1.5px solid rgba(140,160,255,0.3); padding:12px 26px; cursor:pointer; }
+.diff-btn:hover { color:#c3cbff; border-color:rgba(140,160,255,0.6); }
+.diff-btn.selected { color:#03020a; background:linear-gradient(90deg,#4be8ff,#ff6fce); border-color:transparent; }
+.diff-hint { margin-top:10px; font-size:11px; color:#6f77ab; letter-spacing:1px; }
+
+.gamepad-indicator { position:fixed; bottom:20px; right:24px; z-index:15; font-family:'Orbitron',sans-serif; font-size:11px; letter-spacing:2px; color:#4be8ff; background:rgba(20,18,40,0.55); border:1px solid rgba(75,232,255,0.4); padding:7px 14px; opacity:0; transition:opacity .3s ease; pointer-events:none; }
+
+.crosshair { position:fixed; top:50%; left:50%; width:14px; height:14px; margin:-7px 0 0 -7px; border:1.5px solid rgba(200,215,255,0.55); border-radius:50%; z-index:9; pointer-events:none; }
+
+.vignette { position:fixed; inset:0; pointer-events:none; z-index:8; opacity:0; background:radial-gradient(ellipse at center, rgba(255,40,40,0) 40%, rgba(255,30,30,0.55) 100%); transition:opacity .15s ease; }
+
+.overlay { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; flex-direction:column; background:radial-gradient(ellipse at 50% 30%, rgba(40,20,80,0.55), rgba(2,1,8,0.94) 70%); text-align:center; }
+.overlay.hidden { display:none; }
+#end-overlay { background:radial-gradient(ellipse at 50% 35%, rgba(10,8,24,0.35), rgba(2,1,10,0.62) 78%); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
+.title { font-family:'Orbitron', sans-serif; font-size:64px; font-weight:900; letter-spacing:10px; background:linear-gradient(90deg,#4be8ff,#ff6fce); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 0 60px rgba(75,232,255,0.35); }
+.subtitle { margin-top:10px; color:#8b93cf; font-size:13px; letter-spacing:4px; text-transform:uppercase; }
+.instructions { margin-top:38px; display:flex; gap:38px; color:#c3cbff; font-size:12px; letter-spacing:1px; }
+.instructions div { display:flex; flex-direction:column; align-items:center; gap:8px; }
+.key { font-family:'Orbitron',sans-serif; border:1px solid rgba(140,160,255,0.5); border-radius:5px; padding:5px 10px; color:#4be8ff; font-size:13px; background:rgba(75,232,255,0.06); }
+.start-btn { margin-top:46px; font-family:'Orbitron',sans-serif; font-size:16px; letter-spacing:4px; color:#03020a; background:linear-gradient(90deg,#4be8ff,#ff6fce); border:none; padding:16px 46px; cursor:pointer; font-weight:700; box-shadow:0 0 30px rgba(75,232,255,0.4); }
+.start-btn:hover { filter:brightness(1.12); }
+.result-line { font-size:13px; color:#8b93cf; letter-spacing:2px; margin-top:22px; text-transform:uppercase; }
+.result-value { font-family:'Orbitron',sans-serif; font-size:38px; color:#4be8ff; margin-top:6px; }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+
+<div class="hud" id="hud" style="display:none;">
+  <div class="top-left">
+    <div class="label">Velocity</div>
+    <div class="value" id="speed-val">000<small> u/s</small></div>
+    <div class="label" style="margin-top:14px;">Boost</div>
+    <div class="bar-wrap"><div class="bar-fill" id="boost-bar"></div></div>
+  </div>
+  <div class="top-right">
+    <div class="label">Lap</div>
+    <div class="lap-value" id="lap-val">1 / 3</div>
+    <div class="label" style="margin-top:10px;">Bonus gates</div>
+    <div class="lap-value" id="gate-val" style="font-size:18px; color:#4be8ff;">00 / 15</div>
+    <div class="label" style="margin-top:10px;">Score</div>
+    <div class="score-value" id="score-val">0</div>
+    <div class="timer" id="timer-val">00:00.00</div>
+  </div>
+</div>
+
+<button class="reset-btn" id="reset-btn-hud" style="display:none;">RESET</button>
+
+<div class="crosshair" id="crosshair" style="display:none;"></div>
+<div class="vignette" id="vignette"></div>
+<div class="gate-msg" id="gate-msg">GATE CLEAR</div>
+<div class="correction-msg" id="correction-msg">COURSE CORRECTION</div>
+<div class="gamepad-indicator" id="gamepad-indicator">GAMEPAD CONNECTED</div>
+
+<div class="overlay" id="start-overlay">
+  <div class="title">STELLAR CIRCUIT</div>
+  <div class="subtitle">A 3D space racing course &mdash; cross the goal gate 3 times to finish</div>
+  <div class="instructions">
+    <div><span class="key">W / S / ↑ / ↓</span>ピッチ（上下）</div>
+    <div><span class="key">A / D / ← / →</span>ヨー（左右旋回）</div>
+    <div><span class="key">SPACE</span>ブースト</div>
+    <div><span class="key">SHIFT / C</span>減速（ブレーキ）</div>
+    <div><span class="key">🎮 左スティック + RT/A / LT/B</span>ゲームコントローラー対応</div>
+  </div>
+  <div class="diff-row" id="diff-row">
+    <button class="diff-btn" data-diff="easy">EASY</button>
+    <button class="diff-btn selected" data-diff="normal">NORMAL</button>
+    <button class="diff-btn" data-diff="hard">HARD</button>
+  </div>
+  <div class="diff-hint">難易度を選択 &mdash; EASYはカーブが緩やかで隕石も少なめ</div>
+  <button class="start-btn" id="start-btn">LAUNCH</button>
+</div>
+
+<div class="overlay hidden" id="end-overlay">
+  <div class="title" style="font-size:48px;">RACE COMPLETE</div>
+  <div class="result-line">Total time</div>
+  <div class="result-value" id="final-time">00:00.00</div>
+  <div class="result-line" style="margin-top:18px;">Best lap</div>
+  <div class="result-value" id="best-lap" style="font-size:26px; color:#ff6fce;">00:00.00</div>
+  <div class="result-line" style="margin-top:18px;">Laps completed</div>
+  <div class="result-value" id="final-laps" style="font-size:26px; color:#c3cbff;">3 / 3</div>
+  <div class="result-line" style="margin-top:18px;">Final score</div>
+  <div class="result-value" id="final-score" style="font-size:34px; color:#ffe14b;">0</div>
+  <button class="start-btn" id="restart-btn" style="margin-top:40px;">RACE AGAIN</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+
+var canvas = document.getElementById('game-canvas');
+var renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+var scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x03020a, 0.0016);
+
+var camera = new THREE.PerspectiveCamera(72, window.innerWidth/window.innerHeight, 0.5, 8000);
+
+window.addEventListener('resize', function(){
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- lights ----------
+scene.add(new THREE.AmbientLight(0x36407a, 1.1));
+var sun = new THREE.DirectionalLight(0x8fb4ff, 1.2);
+sun.position.set(300,500,200);
+scene.add(sun);
+
+// ---------- helper: radial gradient texture ----------
+function radialTexture(colorInner, colorOuter, size){
+  size = size || 128;
+  var c = document.createElement('canvas'); c.width = c.height = size;
+  var ctx = c.getContext('2d');
+  var g = ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+  g.addColorStop(0, colorInner);
+  g.addColorStop(1, colorOuter);
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,size,size);
+  return new THREE.CanvasTexture(c);
+}
+
+// ---------- starfield ----------
+(function(){
+  var count = 5000;
+  var geo = new THREE.BufferGeometry();
+  var pos = new Float32Array(count*3);
+  var col = new Float32Array(count*3);
+  var palette = [[0.6,0.75,1.0],[1.0,0.6,0.85],[1.0,1.0,1.0],[0.7,0.9,1.0]];
+  for(var i=0;i<count;i++){
+    var r = 1200 + Math.random()*2600;
+    var theta = Math.random()*Math.PI*2;
+    var phi = Math.acos(2*Math.random()-1);
+    pos[i*3] = r*Math.sin(phi)*Math.cos(theta);
+    pos[i*3+1] = r*Math.sin(phi)*Math.sin(theta);
+    pos[i*3+2] = r*Math.cos(phi);
+    var p = palette[(Math.random()*palette.length)|0];
+    var b = 0.6+Math.random()*0.4;
+    col[i*3]=p[0]*b; col[i*3+1]=p[1]*b; col[i*3+2]=p[2]*b;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col,3));
+  var mat = new THREE.PointsMaterial({size:3.2, vertexColors:true, sizeAttenuation:true, transparent:true, opacity:0.9});
+  scene.add(new THREE.Points(geo,mat));
+})();
+
+// ---------- nebula clouds ----------
+var nebulaSprites = [];
+(function(){
+  var tex1 = radialTexture('rgba(150,80,255,0.55)','rgba(150,80,255,0)');
+  var tex2 = radialTexture('rgba(60,200,255,0.45)','rgba(60,200,255,0)');
+  var tex3 = radialTexture('rgba(255,60,170,0.4)','rgba(255,60,170,0)');
+  var texs = [tex1,tex2,tex3];
+  for(var i=0;i<9;i++){
+    var mat = new THREE.SpriteMaterial({map:texs[i%3], transparent:true, blending:THREE.AdditiveBlending, depthWrite:false});
+    var s = new THREE.Sprite(mat);
+    var r = 900+Math.random()*1400;
+    var theta = Math.random()*Math.PI*2, phi = Math.acos(2*Math.random()-1);
+    s.position.set(r*Math.sin(phi)*Math.cos(theta), r*Math.sin(phi)*Math.sin(theta)*0.5, r*Math.cos(phi));
+    var sc = 500+Math.random()*700;
+    s.scale.set(sc,sc,1);
+    scene.add(s);
+    nebulaSprites.push(s);
+  }
+})();
+
+// ---------- track / gates / asteroids (rebuildable per difficulty) ----------
+var DIFFICULTIES = {
+  easy:   { label:'EASY',   curveAmp:0.42, asteroidCount:42,  baseSpeed:36, maxSpeed:110 },
+  normal: { label:'NORMAL', curveAmp:1.0,  asteroidCount:90,  baseSpeed:46, maxSpeed:150 },
+  hard:   { label:'HARD',   curveAmp:1.55, asteroidCount:135, baseSpeed:56, maxSpeed:185 }
+};
+var currentDifficulty = 'normal';
+
+var GATE_COUNT = 16;
+var FINISH_GATE_INDEX = 0;
+var gateColorA = 0x4be8ff, gateColorB = 0xff2fb0, finishGateColor = 0xffe14b;
+var TRACK_SAMPLE_COUNT = 400;
+var TRACK_RADIUS = 65;
+var CORRECTION_THRESHOLD = TRACK_RADIUS * 0.3;
+
+var curve = null, trackSamples = [], nearestSampleIdx = 0;
+var gates = [], asteroids = [];
+var trackObjects = [];
+
+function colorCss(hexInt){
+  return '#'+('000000'+hexInt.toString(16)).slice(-6);
+}
+
+function disposeTrackObj(obj){
+  scene.remove(obj);
+  if(obj.geometry) obj.geometry.dispose();
+  if(obj.material){
+    if(obj.material.map) obj.material.map.dispose();
+    obj.material.dispose();
+  }
+}
+
+function buildTrack(diffKey){
+  var diff = DIFFICULTIES[diffKey] || DIFFICULTIES.normal;
+  currentDifficulty = diffKey;
+
+  trackObjects.forEach(disposeTrackObj);
+  trackObjects = [];
+  gates = [];
+  asteroids = [];
+
+  var trackPts = [];
+  var n = 14;
+  for(var i=0;i<n;i++){
+    var a = (i/n)*Math.PI*2;
+    var r = 230 + (Math.sin(a*3)*70 + Math.cos(a*2)*30)*diff.curveAmp;
+    var x = Math.cos(a)*r;
+    var z = Math.sin(a)*r;
+    var y = (Math.sin(a*2)*90 + Math.cos(a*5)*35)*diff.curveAmp;
+    trackPts.push(new THREE.Vector3(x,y,z));
+  }
+  curve = new THREE.CatmullRomCurve3(trackPts, true, 'catmullrom', 0.5);
+
+  trackSamples = [];
+  for(var tsI=0; tsI<TRACK_SAMPLE_COUNT; tsI++){
+    trackSamples.push(curve.getPointAt(tsI/TRACK_SAMPLE_COUNT));
+  }
+  nearestSampleIdx = 0;
+
+  var tubeGeo = new THREE.TubeGeometry(curve, 300, 3.2, 8, true);
+  var tubeMat = new THREE.MeshBasicMaterial({color:0x4be8ff, transparent:true, opacity:0.10, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
+  var tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+  scene.add(tubeMesh);
+  trackObjects.push(tubeMesh);
+
+  for(var gi=0; gi<GATE_COUNT; gi++){
+    var t = gi/GATE_COUNT;
+    var pt = curve.getPointAt(t);
+    var tangent = curve.getTangentAt(t).normalize();
+    var isFinish = (gi === FINISH_GATE_INDEX);
+    var color = isFinish ? finishGateColor : ((gi%2===0)?gateColorA:gateColorB);
+    var tubeRadius = isFinish ? 3.8 : 1.4;
+    var majorRadius = isFinish ? 21 : 19;
+    var ringGeo = new THREE.TorusGeometry(majorRadius, tubeRadius, 16, 48);
+    var ringMat = new THREE.MeshStandardMaterial({color:color, emissive:color, emissiveIntensity:1.4, metalness:0.3, roughness:0.35});
+    var ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.copy(pt);
+    var q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), tangent);
+    ring.quaternion.copy(q);
+    scene.add(ring);
+    trackObjects.push(ring);
+
+    var glowCss = isFinish ? 'rgba(255,225,75,0.8)' : (color===gateColorA?'rgba(75,232,255,0.7)':'rgba(255,47,176,0.7)');
+    var glowMat = new THREE.SpriteMaterial({map:radialTexture(glowCss, 'rgba(0,0,0,0)'), transparent:true, blending:THREE.AdditiveBlending, depthWrite:false});
+    var glow = new THREE.Sprite(glowMat);
+    glow.position.copy(pt);
+    var glowScale = isFinish ? 100 : 70;
+    glow.scale.set(glowScale,glowScale,1);
+    scene.add(glow);
+    trackObjects.push(glow);
+
+    gates.push({mesh:ring, glow:glow, position:pt.clone(), index:gi, passed:false, scored:false, baseColor:color, isFinish:isFinish});
+  }
+
+  var geoVariants = [];
+  for(var v=0; v<4; v++){
+    var vg = new THREE.IcosahedronGeometry(1, 0);
+    var vPos = vg.attributes.position;
+    for(var pI=0;pI<vPos.count;pI++){
+      var nx = vPos.getX(pI)*(0.7+Math.random()*0.6);
+      var ny = vPos.getY(pI)*(0.7+Math.random()*0.6);
+      var nz = vPos.getZ(pI)*(0.7+Math.random()*0.6);
+      vPos.setXYZ(pI,nx,ny,nz);
+    }
+    vg.computeVertexNormals();
+    geoVariants.push(vg);
+  }
+  var asteroidMat = new THREE.MeshStandardMaterial({color:0x6b6478, roughness:0.9, metalness:0.1, emissive:0x1a1424, emissiveIntensity:0.3});
+
+  var count = diff.asteroidCount, attempts = 0;
+  while(asteroids.length < count && attempts < 3000){
+    attempts++;
+    var rt = Math.random();
+    var basePt = curve.getPointAt(rt);
+    var tang = curve.getTangentAt(rt).normalize();
+    var up = new THREE.Vector3(0,1,0);
+    var side = new THREE.Vector3().crossVectors(tang, up).normalize();
+    var upLocal = new THREE.Vector3().crossVectors(side, tang).normalize();
+    var offR = 26 + Math.random()*55;
+    var ang = Math.random()*Math.PI*2;
+    var offset = side.clone().multiplyScalar(Math.cos(ang)*offR).add(upLocal.clone().multiplyScalar(Math.sin(ang)*offR));
+    var pos = basePt.clone().add(offset);
+
+    var tooCloseToGate = false;
+    for(var gg=0; gg<gates.length; gg++){
+      if(pos.distanceTo(gates[gg].position) < 34){ tooCloseToGate = true; break; }
+    }
+    if(tooCloseToGate) continue;
+
+    var geo = geoVariants[(Math.random()*geoVariants.length)|0];
+    var mesh = new THREE.Mesh(geo, asteroidMat);
+    mesh.position.copy(pos);
+    var scale = 4 + Math.random()*11;
+    mesh.scale.set(scale,scale,scale);
+    mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+    scene.add(mesh);
+    trackObjects.push(mesh);
+    asteroids.push({mesh:mesh, radius:scale*0.85, spin:new THREE.Vector3((Math.random()-0.5)*0.4,(Math.random()-0.5)*0.4,(Math.random()-0.5)*0.4)});
+  }
+
+  baseSpeed = diff.baseSpeed;
+  maxSpeed = diff.maxSpeed;
+}
+
+// ---------- ship ----------
+var ship = new THREE.Object3D();
+(function(){
+  var body = new THREE.Group();
+
+  var hullGeo = new THREE.ConeGeometry(1.1, 4.4, 8);
+  var hullMat = new THREE.MeshStandardMaterial({color:0xd7dcf5, metalness:0.7, roughness:0.25, emissive:0x111428});
+  var hull = new THREE.Mesh(hullGeo, hullMat);
+  hull.rotation.x = Math.PI/2;
+  body.add(hull);
+
+  var finGeo = new THREE.BoxGeometry(2.6, 0.12, 1.1);
+  var finMat = new THREE.MeshStandardMaterial({color:0x4be8ff, emissive:0x1a6f80, metalness:0.5, roughness:0.4});
+  var fin = new THREE.Mesh(finGeo, finMat);
+  fin.position.z = 1.1;
+  body.add(fin);
+
+  var finV = new THREE.Mesh(finGeo.clone(), finMat);
+  finV.rotation.z = Math.PI/2;
+  finV.scale.set(0.6,1,1);
+  finV.position.z = 1.1;
+  body.add(finV);
+
+  var engineGlowMat = new THREE.SpriteMaterial({map:radialTexture('rgba(255,120,60,0.95)','rgba(255,60,20,0)'), transparent:true, blending:THREE.AdditiveBlending, depthWrite:false});
+  var engineGlow = new THREE.Sprite(engineGlowMat);
+  engineGlow.scale.set(3.4,3.4,1);
+  engineGlow.position.z = 2.3;
+  body.add(engineGlow);
+
+  ship.add(body);
+  ship.userData.engineGlow = engineGlow;
+  scene.add(ship);
+})();
+
+// trail
+var trailMax = 40;
+var trailPositions = [];
+var trailGeo = new THREE.BufferGeometry();
+var trailPosAttr = new Float32Array(trailMax*3);
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPosAttr,3));
+var trailMat = new THREE.LineBasicMaterial({color:0xff8f4a, transparent:true, opacity:0.55, blending:THREE.AdditiveBlending});
+var trailLine = new THREE.Line(trailGeo, trailMat);
+scene.add(trailLine);
+
+// ---------- state ----------
+var keys = {};
+window.addEventListener('keydown', function(e){ keys[e.code]=true; if(e.code==='Space') e.preventDefault(); });
+window.addEventListener('keyup', function(e){ keys[e.code]=false; });
+
+var started = false, finished = false;
+var speed = 40, baseSpeed = 46, maxSpeed = 150;
+var boostFuel = 100, boosting = false, braking = false;
+var bank = 0;
+var nextGateIndex = 0;
+var finishArmed = false;
+var FINISH_ENTER_RADIUS = 15, FINISH_EXIT_RADIUS = 32;
+var score = 0;
+var lap = 1, totalLaps = 3;
+var raceStartTime = 0, elapsed = 0;
+var lapTimes = [];
+var lastLapStamp = 0;
+var shakeT = 0;
+var hitFlash = 0;
+var demoT = 0;
+
+var clock = new THREE.Clock();
+
+function fmtTime(sec){
+  var m = Math.floor(sec/60);
+  var s = sec - m*60;
+  return (m<10?'0':'')+m+':'+(s<10?'0':'')+s.toFixed(2);
+}
+
+var speedVal = document.getElementById('speed-val');
+var boostBar = document.getElementById('boost-bar');
+var lapVal = document.getElementById('lap-val');
+var gateVal = document.getElementById('gate-val');
+var timerVal = document.getElementById('timer-val');
+var gateMsg = document.getElementById('gate-msg');
+var vignette = document.getElementById('vignette');
+var scoreVal = document.getElementById('score-val');
+var correctionMsg = document.getElementById('correction-msg');
+var resetBtnHud = document.getElementById('reset-btn-hud');
+
+function flashGateMessage(text, color){
+  gateMsg.textContent = text;
+  gateMsg.style.color = color;
+  gateMsg.style.textShadow = '0 0 24px '+color;
+  gateMsg.style.transition = 'none';
+  gateMsg.style.opacity = '1';
+  gateMsg.style.transform = 'translate(-50%,-50%) scale(1.15)';
+  requestAnimationFrame(function(){
+    gateMsg.style.transition = 'opacity .6s ease, transform .6s ease';
+    gateMsg.style.opacity = '0';
+    gateMsg.style.transform = 'translate(-50%,-50%) scale(1)';
+  });
+}
+
+function endRace(){
+  finished = true;
+  demoT = nearestSampleIdx / TRACK_SAMPLE_COUNT;
+  document.getElementById('final-time').textContent = fmtTime(elapsed);
+  var best = Math.min.apply(null, lapTimes.length? lapTimes : [elapsed]);
+  document.getElementById('best-lap').textContent = fmtTime(best);
+  document.getElementById('final-laps').textContent = lap+' / '+totalLaps;
+  document.getElementById('final-score').textContent = score.toLocaleString();
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('crosshair').style.display = 'none';
+  document.getElementById('end-overlay').classList.remove('hidden');
+}
+
+function resetRaceState(){
+  nextGateIndex = 0;
+  finishArmed = false;
+  score = 0;
+  lap = 1;
+  elapsed = 0;
+  lapTimes = [];
+  lastLapStamp = 0;
+  boostFuel = 100;
+  bank = 0;
+  finished = false;
+  speed = baseSpeed;
+  trailPositions = [];
+
+  gates.forEach(function(g){ g.scored = false; });
+
+  ship.position.copy(curve.getPointAt(0)).add(new THREE.Vector3(0,3,0));
+  ship.quaternion.identity();
+  ship.lookAt(curve.getPointAt(0.01));
+
+  ship.updateMatrixWorld();
+  var snapOffset = new THREE.Vector3(0, 3.2, 10.5).applyMatrix4(ship.matrixWorld);
+  camera.position.copy(snapOffset);
+  camera.lookAt(ship.position.clone().add(new THREE.Vector3(0, 1.0, 0)));
+
+  scoreVal.textContent = '0';
+  lapVal.textContent = lap+' / '+totalLaps;
+  gateVal.textContent = '00 / '+GATE_COUNT;
+  timerVal.textContent = '00:00.00';
+}
+
+function pollGamepad(){
+  if(!navigator.getGamepads) return {yaw:0, pitch:0, boost:false, brake:false};
+  var pads = navigator.getGamepads();
+  var gp = pads && (pads[0]||pads[1]||pads[2]||pads[3]);
+  if(!gp || !gp.connected) return {yaw:0, pitch:0, boost:false, brake:false};
+  var deadzone = 0.15;
+  var axisX = gp.axes[0]||0;
+  var axisY = gp.axes[1]||0;
+  var yaw = Math.abs(axisX)>deadzone ? -axisX : 0;
+  var pitch = Math.abs(axisY)>deadzone ? -axisY : 0;
+  var rt = gp.buttons[7] ? gp.buttons[7].value : 0;
+  var lt = gp.buttons[6] ? gp.buttons[6].value : 0;
+  var aBtn = gp.buttons[0] ? gp.buttons[0].pressed : false;
+  var bBtn = gp.buttons[1] ? gp.buttons[1].pressed : false;
+  return {yaw:yaw, pitch:pitch, boost:(rt>0.25 || aBtn), brake:(lt>0.25 || bBtn)};
+}
+
+function updateShip(dt){
+  var pad = pollGamepad();
+  var yawInput = (keys['ArrowLeft']||keys['KeyA']?1:0) - (keys['ArrowRight']||keys['KeyD']?1:0) + pad.yaw;
+  var pitchInput = (keys['ArrowUp']||keys['KeyW']?1:0) - (keys['ArrowDown']||keys['KeyS']?1:0) + pad.pitch;
+  yawInput = Math.max(-1, Math.min(1, yawInput));
+  pitchInput = Math.max(-1, Math.min(1, pitchInput));
+  boosting = (!!(keys['Space']) || pad.boost) && boostFuel > 1;
+  braking = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC']) || pad.brake;
+
+  var yawSpeed = 1.3, pitchSpeed = 1.0;
+  ship.rotateY(yawInput*yawSpeed*dt);
+  ship.rotateX(pitchInput*pitchSpeed*dt);
+
+  var targetBank = -yawInput*0.6;
+  bank += (targetBank-bank)*Math.min(1, dt*4);
+  ship.rotateZ(bank*dt*2.2);
+
+  var targetSpeed = braking ? baseSpeed*0.35 : (boosting ? maxSpeed : baseSpeed);
+  speed += (targetSpeed-speed)*Math.min(1, dt*(braking?2.6:1.6));
+
+  if(boosting && !braking){
+    boostFuel = Math.max(0, boostFuel - dt*34);
+    ship.userData.engineGlow.scale.set(5.2,5.2,1);
+  } else {
+    boostFuel = Math.min(100, boostFuel + dt*14);
+    ship.userData.engineGlow.scale.set((braking?2.2:3.4)+Math.sin(elapsed*10)*0.3,(braking?2.2:3.4)+Math.sin(elapsed*10)*0.3,1);
+  }
+
+  var forward = new THREE.Vector3(0,0,-1).applyQuaternion(ship.quaternion);
+  ship.position.addScaledVector(forward, speed*dt);
+
+  return forward;
+}
+
+function applyCourseCorrection(dt){
+  var searchWindow = 15;
+  var bestIdx = nearestSampleIdx, bestDist = Infinity;
+  for(var off=-searchWindow; off<=searchWindow; off++){
+    var idx = ((nearestSampleIdx+off) % TRACK_SAMPLE_COUNT + TRACK_SAMPLE_COUNT) % TRACK_SAMPLE_COUNT;
+    var d = ship.position.distanceTo(trackSamples[idx]);
+    if(d < bestDist){ bestDist = d; bestIdx = idx; }
+  }
+  nearestSampleIdx = bestIdx;
+
+  if(bestDist > CORRECTION_THRESHOLD){
+    var strength = Math.min(1, (bestDist-CORRECTION_THRESHOLD) / CORRECTION_THRESHOLD);
+    var pullFactor = Math.min(1, dt * (1.2 + strength*2.2));
+    ship.position.lerp(trackSamples[bestIdx], pullFactor);
+    correctionMsg.style.opacity = String(0.35+strength*0.65);
+  } else {
+    correctionMsg.style.opacity = '0';
+  }
+}
+
+function driveAutopilot(dt){
+  demoT = (demoT + dt*0.02) % 1;
+  var pos = curve.getPointAt(demoT);
+  var aheadT = (demoT + 0.004) % 1;
+  var tangent = curve.getTangentAt(demoT).normalize();
+
+  ship.position.copy(pos);
+  ship.up.set(0,1,0);
+  ship.lookAt(pos.clone().add(tangent));
+
+  var nextTangent = curve.getTangentAt(aheadT).normalize();
+  var turn = new THREE.Vector3().crossVectors(tangent, nextTangent).y;
+  var targetBank = Math.max(-0.7, Math.min(0.7, -turn*40));
+  bank += (targetBank-bank)*Math.min(1, dt*3);
+  ship.rotateZ(bank);
+
+  ship.userData.engineGlow.scale.set(3.6+Math.sin(elapsed*8)*0.3, 3.6+Math.sin(elapsed*8)*0.3, 1);
+}
+
+function updateTrail(){
+  trailPositions.push(ship.position.clone());
+  if(trailPositions.length>trailMax) trailPositions.shift();
+  for(var i=0;i<trailMax;i++){
+    var p = trailPositions[Math.min(i,trailPositions.length-1)] || ship.position;
+    trailPosAttr[i*3]=p.x; trailPosAttr[i*3+1]=p.y; trailPosAttr[i*3+2]=p.z;
+  }
+  trailGeo.attributes.position.needsUpdate = true;
+}
+
+function checkCheckpoints(){
+  // bonus checkpoint gates: can be crossed in any order, once per lap, for score only
+  for(var i=0;i<gates.length;i++){
+    var g = gates[i];
+    if(g.isFinish || g.scored) continue;
+    if(ship.position.distanceTo(g.position) < 15){
+      g.scored = true;
+      score += 100;
+      scoreVal.textContent = score.toLocaleString();
+      flashGateMessage('GATE CLEAR', colorCss(g.baseColor));
+      var scoredCount = gates.filter(function(gg){ return gg.scored; }).length;
+      gateVal.textContent = (scoredCount<10?'0':'')+scoredCount+' / '+(GATE_COUNT-1);
+    }
+  }
+
+  // lap counting: crossing the goal gate is all that matters, course-out or missed
+  // checkpoints never block lap or race completion
+  var finishGate = gates[FINISH_GATE_INDEX];
+  var dFinish = ship.position.distanceTo(finishGate.position);
+
+  if(!finishArmed && dFinish > FINISH_EXIT_RADIUS){
+    finishArmed = true;
+  }
+
+  if(finishArmed && dFinish < FINISH_ENTER_RADIUS){
+    finishArmed = false;
+    score += 250;
+    scoreVal.textContent = score.toLocaleString();
+
+    var lapTime = elapsed - lastLapStamp;
+    lapTimes.push(lapTime);
+    lastLapStamp = elapsed;
+    gates.forEach(function(gg){ gg.scored = false; });
+    gateVal.textContent = '00 / '+(GATE_COUNT-1);
+
+    if(lap >= totalLaps){
+      flashGateMessage('FINISH', colorCss(finishGateColor));
+      endRace();
+    } else {
+      lap++;
+      lapVal.textContent = lap+' / '+totalLaps;
+      flashGateMessage('LAP '+lap, colorCss(finishGateColor));
+    }
+  }
+}
+
+function checkAsteroids(dt, forward){
+  for(var i=0;i<asteroids.length;i++){
+    var a = asteroids[i];
+    a.mesh.rotation.x += a.spin.x*dt;
+    a.mesh.rotation.y += a.spin.y*dt;
+    var d = ship.position.distanceTo(a.mesh.position);
+    if(d < a.radius+2.6){
+      speed = Math.max(20, speed*0.45);
+      ship.position.addScaledVector(forward, -6);
+      shakeT = 0.35;
+      hitFlash = 1;
+    }
+  }
+}
+
+function updateCamera(dt){
+  ship.updateMatrixWorld();
+  var offset = new THREE.Vector3(0, 3.2, 10.5);
+  var desired = offset.clone().applyMatrix4(ship.matrixWorld);
+  camera.position.lerp(desired, Math.min(1, dt*8));
+
+  // lock the ship's own position -- its point of forward progress -- exactly
+  // to the center of the screen, so it never drifts during turns
+  var focusPoint = ship.position.clone().add(new THREE.Vector3(0, 1.0, 0));
+  camera.lookAt(focusPoint);
+
+  if(shakeT>0){
+    shakeT -= dt;
+    var s = shakeT*6;
+    camera.position.x += (Math.random()-0.5)*s;
+    camera.position.y += (Math.random()-0.5)*s;
+  }
+}
+
+function updateHUD(){
+  speedVal.innerHTML = String(Math.round(speed*3.1)).padStart(3,'0')+'<small> u/s</small>';
+  boostBar.style.width = boostFuel+'%';
+  timerVal.textContent = fmtTime(elapsed);
+  if(hitFlash>0){
+    hitFlash -= 0.06;
+    vignette.style.opacity = Math.max(0,hitFlash);
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  var dt = Math.min(0.05, clock.getDelta());
+
+  nebulaSprites.forEach(function(s, i){ s.material.rotation += dt*0.02*(i%2===0?1:-1); });
+  gates.forEach(function(g, i){
+    var pulse = 1.2 + Math.sin(performance.now()*0.003 + i)*0.3;
+    g.mesh.material.emissiveIntensity = (g.scored && !g.isFinish) ? 0.4 : pulse;
+    g.glow.material.rotation += dt*0.1;
+  });
+
+  if(started && !finished){
+    elapsed += dt;
+    var forward = updateShip(dt);
+    applyCourseCorrection(dt);
+    updateTrail();
+    checkCheckpoints();
+    checkAsteroids(dt, forward);
+    updateHUD();
+  } else if(started && finished){
+    elapsed += dt;
+    driveAutopilot(dt);
+    updateTrail();
+  }
+  updateCamera(dt);
+
+  renderer.render(scene, camera);
+}
+animate();
+
+var gamepadIndicator = document.getElementById('gamepad-indicator');
+window.addEventListener('gamepadconnected', function(){ gamepadIndicator.style.opacity = '1'; });
+window.addEventListener('gamepaddisconnected', function(){ gamepadIndicator.style.opacity = '0'; });
+
+// idle camera before start
+function idleOrbit(){
+  if(started) return;
+  var t = performance.now()*0.00012;
+  camera.position.set(Math.cos(t)*70, 25+Math.sin(t*0.6)*10, Math.sin(t)*70);
+  camera.lookAt(0,0,0);
+  requestAnimationFrame(idleOrbit);
+}
+idleOrbit();
+
+document.querySelectorAll('.diff-btn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    document.querySelectorAll('.diff-btn').forEach(function(b){ b.classList.remove('selected'); });
+    btn.classList.add('selected');
+    buildTrack(btn.getAttribute('data-diff'));
+    resetRaceState();
+  });
+});
+
+buildTrack('normal');
+resetRaceState();
+
+document.getElementById('start-btn').addEventListener('click', function(){
+  resetRaceState();
+  started = true;
+  document.getElementById('start-overlay').classList.add('hidden');
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('crosshair').style.display = 'block';
+  resetBtnHud.style.display = 'block';
+  clock.getDelta();
+});
+
+document.getElementById('restart-btn').addEventListener('click', function(){
+  window.location.reload();
+});
+
+resetBtnHud.addEventListener('click', function(){
+  window.location.reload();
+});
+
+})();
+</script>
+</body>
+</html>
