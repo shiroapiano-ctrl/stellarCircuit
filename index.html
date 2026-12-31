@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>STELLAR CIRCUIT</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Mono:wght@400;700&display=swap');
@@ -57,6 +58,30 @@ html, body { width:100%; height:100%; overflow:hidden; background:#03020a; font-
 .start-btn:hover { filter:brightness(1.12); }
 .result-line { font-size:13px; color:#8b93cf; letter-spacing:2px; margin-top:22px; text-transform:uppercase; }
 .result-value { font-family:'Orbitron',sans-serif; font-size:38px; color:#4be8ff; margin-top:6px; }
+
+/* touch controls (landscape phones) */
+#touch-ui{display:none}
+body.touch #touch-ui.on{display:block}
+.tbtn{position:fixed;z-index:20;width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(140,160,255,.55);background:rgba(20,18,40,.45);color:#cfe6ff;font-size:24px;display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.tbtn.active{background:rgba(75,232,255,.45);color:#fff}
+#t-left{left:18px;bottom:88px}#t-right{left:150px;bottom:88px}
+#t-up{left:84px;bottom:154px}#t-down{left:84px;bottom:22px}
+#t-boost{right:22px;bottom:88px;width:84px;height:84px;font-size:13px;font-weight:700;letter-spacing:1px;border-color:rgba(255,111,206,.7);color:#ffd7f2}
+#t-brake{right:118px;bottom:22px;width:68px;height:68px;font-size:11px;font-weight:700}
+#rotate-msg{display:none}
+@media (orientation:portrait) and (pointer:coarse){
+  #rotate-msg{display:flex;position:fixed;inset:0;z-index:100;background:#03020a;color:#dfe6ff;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:20px;text-align:center;padding:24px}
+  #rotate-msg .phone{font-size:54px;animation:rot 1.6s ease-in-out infinite}
+  @keyframes rot{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(90deg)}}
+}
+@media (max-height:500px){
+  .title{font-size:34px;letter-spacing:5px}.subtitle{margin-top:4px;font-size:11px}
+  .instructions{margin-top:14px;gap:18px;font-size:11px}.diff-row{margin-top:14px}
+  .diff-btn{padding:8px 18px}.start-btn{margin-top:16px;padding:12px 36px}
+  .overlay{overflow-y:auto;padding:12px 0}
+  .top-left,.top-right{padding:8px 12px}.value{font-size:20px}.lap-value{font-size:18px}
+  .bar-wrap{width:110px}.gate-msg{font-size:30px}
+}
 </style>
 </head>
 <body>
@@ -98,6 +123,7 @@ html, body { width:100%; height:100%; overflow:hidden; background:#03020a; font-
     <div><span class="key">SPACE</span>ブースト</div>
     <div><span class="key">SHIFT / C</span>減速（ブレーキ）</div>
     <div><span class="key">🎮 左スティック + RT/A / LT/B</span>ゲームコントローラー対応</div>
+    <div><span class="key">📱 タッチボタン</span>スマホは横画面で</div>
   </div>
   <div class="diff-row" id="diff-row">
     <button class="diff-btn" data-diff="easy">EASY</button>
@@ -754,6 +780,33 @@ resetBtnHud.addEventListener('click', function(){
   window.location.reload();
 });
 
+})();
+</script>
+
+<div id="rotate-msg"><div class="phone">📱</div><div>横画面で遊んでください<br><small style="color:#8b93cf;font-size:14px">Please rotate your phone</small></div></div>
+<div id="touch-ui">
+  <div class="tbtn" id="t-up">▲</div><div class="tbtn" id="t-left">◀</div>
+  <div class="tbtn" id="t-right">▶</div><div class="tbtn" id="t-down">▼</div>
+  <div class="tbtn" id="t-brake">BRAKE</div><div class="tbtn" id="t-boost">BOOST</div>
+</div>
+<script>
+(function(){
+  if (window.matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
+  var map={'t-up':'KeyW','t-down':'KeyS','t-left':'KeyA','t-right':'KeyD','t-boost':'Space','t-brake':'KeyC'};
+  Object.keys(map).forEach(function(id){
+    var el=document.getElementById(id), code=map[id];
+    function on(e){e.preventDefault();el.classList.add('active');
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:code}));}
+    function off(e){e.preventDefault();el.classList.remove('active');
+      window.dispatchEvent(new KeyboardEvent('keyup',{code:code}));}
+    el.addEventListener('pointerdown',on);
+    el.addEventListener('pointerup',off);
+    el.addEventListener('pointercancel',off);
+    el.addEventListener('pointerleave',off);
+    el.addEventListener('contextmenu',function(e){e.preventDefault();});
+  });
+  var ui=document.getElementById('touch-ui'), hud=document.getElementById('hud');
+  setInterval(function(){ ui.classList.toggle('on', hud.style.display!=='none'); },200);
 })();
 </script>
 </body>
